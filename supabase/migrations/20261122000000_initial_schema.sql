@@ -35,6 +35,8 @@ create table if not exists public.ai_settings (
 );
 -- When true, students must use their own AI key (the teacher's key is used only for previews).
 alter table public.ai_settings add column if not exists require_student_keys boolean not null default false;
+-- When true, each student uses their own key with any provider and model they choose.
+alter table public.ai_settings add column if not exists student_choice boolean not null default false;
 
 create table if not exists public.courses (
   id          uuid primary key default gen_random_uuid(),
@@ -146,7 +148,8 @@ returns json language sql stable security definer set search_path = '' as $$
     'ai_ready', exists (select 1 from public.ai_settings),
     'ai_provider', (select a.provider from public.ai_settings a limit 1),
     'ai_model', (select a.model from public.ai_settings a limit 1),
-    'student_keys_required', coalesce((select a.require_student_keys from public.ai_settings a limit 1), false)
+    'student_keys_required', coalesce((select a.require_student_keys from public.ai_settings a limit 1), false),
+    'student_choice', coalesce((select a.student_choice from public.ai_settings a limit 1), false)
   )
   from public.app_settings s;
 $$;
