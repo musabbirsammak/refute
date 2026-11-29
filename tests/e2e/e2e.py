@@ -111,6 +111,8 @@ with sync_playwright() as p:
     cpage = cctx.new_page(); wire(cpage)
     cpage.goto(BASE + '#/setup')
     cpage.get_by_role('link', name='Sign in').last.click()
+    # Wait for the sign-in page: the setup page has an Email field too.
+    expect(cpage.get_by_role('heading', name='Teacher sign in')).to_be_visible()
     cpage.get_by_label('Email').fill('new@diu.edu.bd')
     cpage.get_by_label('Password').fill('secret123')
     cpage.get_by_role('button', name='Sign in').click()
@@ -247,6 +249,7 @@ with sync_playwright() as p:
 
     # ── The teacher sees the result ───────────────────────────────
     page.goto(BASE + '#/login')
+    expect(page.get_by_role('heading', name='Teacher sign in')).to_be_visible()
     page.get_by_label('Email').fill('teacher@diu.edu.bd')
     page.get_by_label('Password').fill('secret123')
     page.get_by_role('button', name='Sign in').click()
@@ -295,6 +298,7 @@ with sync_playwright() as p:
     shot(page, '13-own-key', full=False)
     def teacher_sign_in():
         page.goto(BASE + '#/login')
+        expect(page.get_by_role('heading', name='Teacher sign in')).to_be_visible()
         page.get_by_label('Email').fill('teacher@diu.edu.bd')
         page.get_by_label('Password').fill('secret123')
         page.get_by_role('button', name='Sign in').click()
