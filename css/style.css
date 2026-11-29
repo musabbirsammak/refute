@@ -380,11 +380,16 @@ mark.wrong { background: none; color: inherit; text-decoration: underline wavy v
 .own-key { margin: 0 1.25rem 0.9rem; padding-top: 0.6rem; border-top: 1px dashed var(--rule); }
 .own-key summary { cursor: pointer; font-weight: 700; color: var(--blue); font-size: var(--step--1); }
 .own-key .row { gap: 0.5rem; flex-wrap: wrap; }
-.own-key input { flex: 1; min-width: 12rem; }
+.own-key input:not([type=radio]) { flex: 1; min-width: 12rem; }
+.own-key .row[role=radiogroup] { gap: 1.5rem; }
+.own-key .row + .row, .own-key p + .row { margin-top: 0.6rem; }
 .own-key p { margin: 0.4rem 0; }
 .ai-mode { border: 1px solid var(--rule); border-radius: 6px; padding: 0.6rem 0.9rem 0.3rem; margin: 1rem 0; }
 .ai-mode legend { font-weight: 700; padding: 0 0.3rem; }
-.ai-mode .check.sub { margin-left: 1.6rem; }
+.ai-mode label.check { align-items: flex-start; font-weight: 700; margin: 0.5rem 0; }
+.ai-mode label.check input { margin-top: 0.3rem; flex: none; }
+.ai-mode label.check .hint { display: block; font-weight: 400; margin-top: 0.15rem; }
+.ai-mode .check.sub { margin-left: 1.9rem; font-weight: 400; }
 .own-key select { flex: 1; min-width: 12rem; }
 .btn-link { background: none; border: 0; padding: 0; color: var(--blue); text-decoration: underline; cursor: pointer; font: inherit; }
 

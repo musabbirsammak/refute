@@ -11,7 +11,7 @@ export async function settingsView(root) {
     <section class="settings-grid">
       <div>
         <h2>AI for your students</h2>
-        <p class="muted">Every student uses the provider, model and key you set here, so everyone argues with the same AI. The key stays on the server: no student's browser ever receives it.</p>
+        <p class="muted">The AI provider, model and key for your students and your previews. Your key stays on the server: no student's browser ever receives it. Below, choose whether students use your model or bring their own key.</p>
         <div id="ai"></div>
       </div>
       <div>
