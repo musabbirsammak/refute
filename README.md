@@ -125,6 +125,14 @@ Every student uses your key, so its free limits are shared by the whole class. R
 
 Each student message uses two AI requests (the judge and the reply), plus one for the feedback at the end. Check your provider's per-minute and per-day limits; for a whole class at once, a paid key may be needed.
 
+### Students' own keys
+
+For a large class on free keys, let students use their own. Each student pastes a free key (same provider and model you chose) under the chat. It stays in the student's browser, is sent only with their messages, and is never stored on the server.
+
+- **Optional (default):** students may add their own key; anyone who doesn't uses yours.
+- **Required:** in **Settings**, tick **Students must use their own key**. Students can't send a message until they add one, and your key is used only for your own previews.
+- **Students choose:** in **Settings → Which AI students use**, pick **Students choose**. Each student picks Gemini or Groq, pastes their own free key, checks it and picks a model. Your key is used only for your previews, and the results show the model each student used. (The judge uses the student's model too, so scores are less comparable than with one model for everyone.)
+
 ## What students can and can't see
 
 - Students see the task's instructions, the character and the conversation. The points to make appear only after the debate, and only if you allow it. The correct explanation is never shown, except in the feedback.

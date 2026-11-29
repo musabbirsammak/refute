@@ -2,6 +2,20 @@
 
 All notable changes to Refute are listed here. The project follows [Semantic Versioning](https://semver.org).
 
+## [1.1.0] - 2026-11-22
+
+### Added
+- "Students choose" mode: each student uses their own key with Gemini or Groq and a model they pick; the teacher's key is used only for previews
+- Students can use their own AI key (same provider and model as the teacher's), optionally or as required by the teacher; the key stays in the student's browser and is never stored
+- When a student's own key is rejected, the message says why (invalid, expired, API not switched on, or account not allowed) and what to do
+- Each AI call stops after 45 seconds with a clear message instead of running until the server stops it
+
+### Fixed
+- Deleting a task after visiting its course page also asked, again and again, to delete the course (click handlers from earlier pages piled up)
+- Confirming the teacher's email now makes that account the teacher; signing in also claims an unclaimed site
+- Saving "Your details" failed on Supabase ("UPDATE requires a WHERE clause")
+- The server function couldn't read an attempt back after saving a turn ("permission denied for function get_attempt_public")
+
 ## [1.0.0] - 2026-11-22
 
 First public release.
