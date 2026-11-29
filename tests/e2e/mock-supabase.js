@@ -97,7 +97,8 @@ class Query {
 
 function site() {
   const s = db.app_settings;
-  return { teacher_name: s.teacher_name, institution: s.institution, has_owner: Boolean(s.owner_id), is_owner: isOwner(), ai_ready: Boolean(db.ai_settings) };
+  return { teacher_name: s.teacher_name, institution: s.institution, has_owner: Boolean(s.owner_id), is_owner: isOwner(), ai_ready: Boolean(db.ai_settings),
+    ai_provider: db.ai_settings?.provider || null, ai_model: db.ai_settings?.model || null, student_keys_required: Boolean(db.ai_settings?.require_student_keys), student_choice: Boolean(db.ai_settings?.student_choice) };
 }
 function snapshotOf(t, c, preview) {
   return { title: t.title, course_title: c.title, persona: t.persona, criteria: t.criteria, reveal_criteria: preview ? true : t.reveal_criteria, max_turns: t.max_turns, language: t.language, allow_retry: preview ? true : t.allow_retry };
@@ -191,7 +192,8 @@ function handler() {
       async getAttempt(id) { const a = db.attempts.find((x) => x.id === id); return a ? clone(a) : null; },
       async getTask(id) { const t = db.tasks.find((x) => x.id === id); return t ? clone(t) : null; },
       async getAi() { return db.ai_settings ? clone(db.ai_settings) : null; },
-      async saveAi(row) { db.ai_settings = { ...row, updated_at: now() }; persist(); },
+      async saveAi(row) { db.ai_settings = { require_student_keys: Boolean(db.ai_settings?.require_student_keys), student_choice: Boolean(db.ai_settings?.student_choice), ...row, updated_at: now() }; persist(); },
+      async setStudentKeys(required, choice) { db.ai_settings.require_student_keys = required; db.ai_settings.student_choice = choice; persist(); },
       async updateAttempt(id, expected, patch) {
         const a = db.attempts.find((x) => x.id === id);
         if (!a || a.status !== expected.status || a.turns !== expected.turns) return null;

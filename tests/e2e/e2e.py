@@ -25,13 +25,15 @@ CONFIG = """export const CONFIG = { appName: 'Refute', sourceUrl: 'https://githu
   supabaseUrl: 'https://test.supabase.co', supabaseKey: 'sb_publishable_test' };"""
 FAIL_NEXT = [0]
 calls = []
+KEYS_USED = []
 CORS = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*'}
 
 
 def groq(route, request):
     if request.method == 'OPTIONS':
         return route.fulfill(status=204, headers=CORS)
-    assert request.headers.get('authorization') == 'Bearer gsk_test_key_1234', 'the saved key is used'
+    assert request.headers.get('authorization') in ('Bearer gsk_test_key_1234', 'Bearer gsk_student_key_9999'), 'a known key is used'
+    KEYS_USED.append(request.headers.get('authorization'))
     if request.url.endswith('/models'):
         return route.fulfill(status=200, headers={**CORS, 'content-type': 'application/json'}, body=json.dumps({'data': [
             {'id': 'whisper-large-v3', 'active': True}, {'id': 'openai/gpt-oss-20b', 'active': True}, {'id': 'llama-3.3-70b-versatile', 'active': True}]}))
@@ -267,15 +269,95 @@ with sync_playwright() as p:
     page.locator('.transcript-wrap summary').click()
     shot(page, '12-teacher-result')
 
-    # Switching the link off stops students
     page.get_by_role('link', name='All results for this task').click()
+    dash = page.url
+
+    # Students must use their own keys
+    page.get_by_role('link', name='Settings').click()
+    page.get_by_label(re.compile('Students must use their own')).check()
+    expect(page.locator('.ai-status')).to_contain_text('their own keys')
+    page.locator('#signout').click()
+    expect(page.get_by_role('link', name='Teacher sign in')).to_be_visible()
+    page.goto(link)
+    expect(page.locator('.rules')).to_contain_text('your own free')
+    page.get_by_label('Student ID').fill('221-35-1043')
+    page.get_by_label('Email').fill('rafi@diu.edu.bd')
+    page.get_by_role('button', name='Start the debate').click()
+    expect(page.locator('.own-key summary')).to_contain_text('Add your own Groq key')
+    expect(page.locator('#msg')).to_be_disabled()
+    page.get_by_label('Your Groq API key').fill('gsk_student_key_9999')
+    page.get_by_role('button', name='Save key').click()
+    expect(page.locator('.own-key')).to_contain_text('ending in 9999')
+    KEYS_USED.clear()
+    send(page, 'A large sample does not remove selection bias.')
+    expect(page.locator('.msg-ai')).to_have_count(2)
+    assert KEYS_USED and all(k == 'Bearer gsk_student_key_9999' for k in KEYS_USED), KEYS_USED
+    shot(page, '13-own-key', full=False)
+    def teacher_sign_in():
+        page.goto(BASE + '#/login')
+        page.get_by_label('Email').fill('teacher@diu.edu.bd')
+        page.get_by_label('Password').fill('secret123')
+        page.get_by_role('button', name='Sign in').click()
+        expect(page.get_by_role('heading', name=re.compile('courses', re.I))).to_be_visible()
+    teacher_sign_in()
+
+    # Students choose their own provider and model
+    page.get_by_role('link', name='Settings').click()
+    page.get_by_role('radio', name=re.compile('Students choose')).check()
+    expect(page.locator('.ai-status')).to_contain_text('their own keys and models')
+    page.locator('#signout').click()
+    expect(page.get_by_role('link', name='Teacher sign in')).to_be_visible()
+    page.evaluate("localStorage.removeItem('refute.ownkey.v1')")
+    page.goto(link)
+    expect(page.locator('.rules')).to_contain_text('Groq or Gemini')
+    page.get_by_label('Student ID').fill('221-35-1044')
+    page.get_by_label('Email').fill('nadia@diu.edu.bd')
+    page.get_by_role('button', name='Start the debate').click()
+    expect(page.locator('.own-key summary')).to_contain_text('Add your own AI key')
+    expect(page.locator('#msg')).to_be_disabled()
+    page.get_by_role('radio', name='Groq').check()
+    page.get_by_label('Your Groq API key').fill('gsk_student_key_9999')
+    page.get_by_role('button', name='Check key').click()
+    expect(page.get_by_label('Model')).to_have_value('llama-3.3-70b-versatile')
+    page.get_by_label('Model').select_option('openai/gpt-oss-20b')
+    page.get_by_role('button', name='Use this key').click()
+    expect(page.locator('.own-key')).to_contain_text('openai/gpt-oss-20b')
+    calls.clear(); KEYS_USED.clear()
+    send(page, 'A big sample cannot fix who was left out.')
+    expect(page.locator('.msg-ai')).to_have_count(2)
+    assert calls and all(c['model'] == 'openai/gpt-oss-20b' for c in calls), [c['model'] for c in calls]
+    assert all(k == 'Bearer gsk_student_key_9999' for k in KEYS_USED), KEYS_USED
+    shot(page, '13b-student-choice', full=False)
+    teacher_sign_in()
+    page.goto(dash)
+    expect(page.locator('.table')).to_contain_text('221-35-1044')
+
+    # Deleting a task after visiting the course page asks once, about the task only
+    page.locator('.crumbs a').nth(1).click()
+    expect(page.get_by_role('heading', level=1)).to_contain_text('Statistics 101')
+    page.get_by_role('link', name=re.compile('Facebook poll')).first.click()
+    page.locator('summary', has_text='More').click()
+    page.get_by_role('button', name='Duplicate task').click()
+    page.get_by_role('button', name='Save changes').click()
+    expect(page.get_by_role('heading', level=1)).to_contain_text('(copy)')
+    page.locator('summary', has_text='More').click()
+    page.get_by_role('button', name='Delete task').click()
+    expect(page.locator('dialog[open]')).to_have_count(1)
+    expect(page.locator('dialog[open]')).to_contain_text('(copy)')
+    page.locator('dialog[open]').get_by_role('button', name='Delete task').click()
+    expect(page.get_by_role('heading', level=1)).to_contain_text('Statistics 101')
+    expect(page.locator('dialog[open]')).to_have_count(0)
+    page.goto(dash)
+
+    # Switching the link off stops students
     page.locator('.switch').click()
     expect(page.locator('.switch-label')).to_contain_text('Link is off')
     page.wait_for_timeout(200)
     page.locator('#signout').click()
+    expect(page.get_by_role('link', name='Teacher sign in')).to_be_visible()
     page.goto(link)
     expect(page.locator('.intro-start')).to_contain_text('switched this link off')
-    shot(page, '13-link-off')
+    shot(page, '14-link-off')
     browser.close()
 
 srv.terminate()

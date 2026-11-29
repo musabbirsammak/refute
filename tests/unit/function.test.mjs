@@ -55,6 +55,7 @@ function setup({ ai = { provider: 'groq', model: 'llama-3.3-70b-versatile', api_
     async getTask(id) { return id === store.task.id ? structuredClone(store.task) : null; },
     async getAi() { return store.ai ? { ...store.ai } : null; },
     async saveAi(row) { store.ai = { ...row }; },
+    async setStudentKeys(required, choice) { store.ai.require_student_keys = required; store.ai.student_choice = choice; },
     async updateAttempt(id, expected, patch) {
       if (store.attempt.status !== expected.status || store.attempt.turns !== expected.turns) return null;
       Object.assign(store.attempt, patch); store.saves += 1; return { ...store.attempt };
@@ -178,5 +179,57 @@ function setup({ ai = { provider: 'groq', model: 'llama-3.3-70b-versatile', api_
   const res = await F.createHandler({ db: {}, providers: {} })(new Request('http://x', { method: 'OPTIONS' }));
   assert.equal(res.headers.get('Access-Control-Allow-Origin'), '*');
   assert.equal((await call({ action: 'turn' })).status, 404);
+}
+// An AI call that hangs ends with a clear error instead of running forever.
+{
+  const hanging = (url, init) => new Promise((_, reject) => {
+    init.signal.addEventListener('abort', () => reject(new Error('aborted')));
+  });
+  const providers = F.makeProviders(hanging, { timeoutMs: 50 });
+  await assert.rejects(
+    providers.chat({ provider: 'gemini', model: 'gemini-2.5-flash', api_key: 'k' }, { system: 's', messages: [{ role: 'user', content: 'hi' }] }),
+    (e) => e instanceof F.AiError && e.status === 504 && /took too long/.test(e.message),
+  );
+}
+// Students' own keys: optional, or required by the teacher; never stored.
+{
+  const { store, script, call } = setup();
+  const r1 = await call({ action: 'turn', attempt_id: ATTEMPT_ID, token: 'tok', message: 'Selection bias.', api_key: 'gsk_student_9999' });
+  assert.equal(r1.status, 200);
+  assert.ok(script.calls.length && script.calls.every((c) => c.conf.api_key === 'gsk_student_9999' && c.conf.model === 'llama-3.3-70b-versatile'), 'the student key is used with the teacher model');
+  assert.equal(store.ai.api_key, 'gsk_secret_1234', 'the student key is not saved');
+  assert.ok(!JSON.stringify(store.attempt).includes('gsk_student_9999'), 'the student key is not stored in the attempt');
+
+  assert.equal((await call({ action: 'student_keys', required: true })).status, 401, 'only the teacher can require student keys');
+  const r2 = await call({ action: 'student_keys', required: true }, 'teacher-jwt');
+  assert.equal(r2.body.require_student_keys, true);
+  const r3 = await call({ action: 'turn', attempt_id: ATTEMPT_ID, token: 'tok', message: 'More.' });
+  assert.equal(r3.status, 409); assert.equal(r3.body.kind, 'need_key');
+
+  script.fail = new F.AiError("Groq didn't accept the API key.", 'auth');
+  const r4 = await call({ action: 'turn', attempt_id: ATTEMPT_ID, token: 'tok', message: 'More.', api_key: 'gsk_bad_key_0000' });
+  assert.equal(r4.body.kind, 'own_key'); assert.match(r4.body.error, /your key/);
+  assert.match(F.keyProblem('API key not valid. Please pass a valid API key.'), /starts with AIza/);
+  assert.match(F.keyProblem('Permission denied: the caller does not have permission'), /personal Gmail/);
+
+  store.attempt.is_preview = true;
+  script.calls.length = 0;
+  assert.equal((await call({ action: 'turn', attempt_id: ATTEMPT_ID, token: 'tok', message: 'Preview.' })).status, 200, 'the teacher preview uses the teacher key');
+  assert.ok(script.calls.every((c) => c.conf.api_key === 'gsk_secret_1234'));
+}
+// Students choose their own provider and model.
+{
+  const { store, script, call } = setup();
+  const r0 = await call({ action: 'student_keys', choice: true }, 'teacher-jwt');
+  assert.equal(r0.body.student_choice, true);
+  const r1 = await call({ action: 'turn', attempt_id: ATTEMPT_ID, token: 'tok', message: 'Bias.', api_key: 'AIza_student' });
+  assert.equal(r1.body.kind, 'need_key', 'a provider and model are needed too');
+  const r2 = await call({ action: 'turn', attempt_id: ATTEMPT_ID, token: 'tok', message: 'Bias.', api_key: 'AIza_student', provider: 'gemini', model: 'gemini-3.5-flash' });
+  assert.equal(r2.status, 200);
+  assert.ok(script.calls.every((c) => c.conf.provider === 'gemini' && c.conf.model === 'gemini-3.5-flash' && c.conf.api_key === 'AIza_student'));
+  assert.equal(store.attempt.model, 'gemini-3.5-flash', 'the model used is recorded');
+  assert.equal(store.ai.provider, 'groq', "the teacher's settings are unchanged");
+  const r3 = await call({ action: 'student_models', attempt_id: ATTEMPT_ID, token: 'nope', provider: 'groq', api_key: 'gsk_x' });
+  assert.equal(r3.status, 404, 'checking a key needs a real debate link');
 }
 console.log('server function tests passed');
