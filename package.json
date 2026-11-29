@@ -1,6 +1,6 @@
 {
   "name": "refute",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Students learn by arguing an AI out of its mistakes. An open-source tool for individual teachers: write a flawed claim, share a link, see every argument.",
   "license": "MIT",
   "private": true,
