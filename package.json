@@ -1,8 +1,17 @@
 {
   "name": "refute",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Students learn by arguing an AI out of its mistakes. An open-source tool for individual teachers: write a flawed claim, share a link, see every argument.",
   "license": "MIT",
+  "author": "Musabbir Hasan Sammak",
+  "homepage": "https://refute-personal.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/musabbirsammak/refute.git"
+  },
+  "bugs": {
+    "url": "https://github.com/musabbirsammak/refute/issues"
+  },
   "private": true,
   "type": "module",
   "engines": {
