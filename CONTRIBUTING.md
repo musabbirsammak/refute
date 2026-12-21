@@ -40,8 +40,16 @@ npm test
 
 ```bash
 psql -v ON_ERROR_STOP=1 -f supabase/tests/supabase_shim.sql
-psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261122000000_initial_schema.sql
+for f in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -f "$f"; done
 psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_test.sql
+# an installation from the first release, upgraded with every later migration:
+createdb refute_upgrade && psql -d refute_upgrade -v ON_ERROR_STOP=1 -f supabase/tests/upgrade_test.sql
+```
+
+**The judge prompt** can only really be checked with a real model. After changing it, run the debates in `tests/fixtures/judge-fixtures.json` through your provider (a few dozen requests):
+
+```bash
+GROQ_API_KEY=gsk_... npm run check:judge
 ```
 
 **The browser test** runs the real app in Chrome against a fake database and a fake AI provider, covering sign-up, task creation, preview, a full student debate (including a simulated rate-limit error and a page reload), the dashboard and the CSV download.
@@ -56,7 +64,7 @@ CI runs the unit tests and the database tests on every pull request.
 
 ## Database changes
 
-Add a new file in `supabase/migrations/` named `YYYYMMDDHHMMSS_short_description.sql`, safe to run twice (`if not exists`, `create or replace`, `drop policy if exists`), and add checks to `supabase/tests/rls_test.sql`. Never edit a migration that has been released, because existing installations have already run it.
+Add a new file in `supabase/migrations/` named `YYYYMMDDHHMMSS_short_description.sql`, safe to run twice (`if not exists`, `create or replace`, `drop policy if exists`), add checks to `supabase/tests/rls_test.sql`, and add the file to `supabase/tests/upgrade_test.sql`. Never edit a migration that has been released, because existing installations have already run it.
 
 ## Pull requests
 

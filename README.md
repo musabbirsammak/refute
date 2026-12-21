@@ -27,10 +27,10 @@ Refute is free, open-source software for individual teachers. You run your own c
 **For you, the teacher**
 - Courses, with any number of debate tasks in each
 - Five ready-made scenarios (sampling bias, misreading p-values, correlation vs causation, survivorship bias, the gambler's fallacy), or write your own for any subject
-- Google Gemini or Groq, with three ways to run the AI:
+- Google Gemini, Groq, or any OpenAI-compatible API (OpenAI, OpenRouter, Mistral, DeepSeek, your university's or your own server), with three ways to run the AI:
   - **Your model and key:** every student argues with the same AI, on your key
   - **Your model, students' keys:** the same AI for everyone, but each student uses their own free key, so your limits aren't shared
-  - **Students choose:** each student picks Gemini or Groq and a model, with their own key
+  - **Students choose:** each student picks Gemini or Groq (or your other provider, if you allow it) and a model, with their own key
 - Control how stubborn the AI is, the conversation language (English, Bangla or the student's language), the message limit, retries, and whether students see the points afterwards
 - An optional class list per course: only those student IDs can join
 - A switch on every task link: turn it off when the class is done
@@ -47,7 +47,7 @@ Refute is free, open-source software for individual teachers. You run your own c
 ## How it works
 
 ```
-Student's browser ──► refute-ai server function ──► Google Gemini or Groq
+Student's browser ──► refute-ai server function ──► Gemini, Groq or an OpenAI-compatible API
         │                    │  (your key, your prompts,
         │                    │   judging and scoring)
         └──────────────► Supabase database ◄──┘
@@ -64,7 +64,7 @@ You need [Node.js](https://nodejs.org) 18.17 or newer, a free [Supabase](https:/
 ### 1. Create the database
 
 1. Create a project at [supabase.com](https://supabase.com). Pick the region closest to your students.
-2. Open **SQL Editor → New query**, paste the contents of `supabase/migrations/20261122000000_initial_schema.sql`, and press **Run**. It's safe to run again.
+2. Open **SQL Editor → New query**. For each file in `supabase/migrations/`, oldest first (the file names start with the date), paste its contents and press **Run**. Each file is safe to run again.
 
 ### 2. Deploy the AI function
 
@@ -116,7 +116,7 @@ Supabase sends a confirmation email. Its built-in email service only delivers to
 
 ### 6. Set your AI key and model
 
-Open **Settings**, choose Google Gemini or Groq, paste your key, press **Load models**, pick a model and press **Save AI settings**. Refute checks that the key and model work before saving. The key is stored on the server: even you can't read it back from the website, only replace it.
+Open **Settings**, choose Google Gemini or Groq, paste your key, press **Load models**, pick a model and press **Save AI settings**. Refute checks that the key and model work before saving. The key is stored on the server: even you can't read it back from the website, only replace it. To use another provider, see [Using another AI provider](#using-another-ai-provider).
 
 Then choose **Which AI students use**: your model and key, your model with students' own keys, or students choose (see [Students' own keys](#students-own-keys)).
 
@@ -127,6 +127,31 @@ Then choose **Which AI students use**: your model and key, your model with stude
 3. **Copy the student link** from the task page and share it in class.
 4. Watch results arrive on the task page. Press **View** to read a conversation, or **Download CSV** for grading.
 5. **Switch the link off** when the class is done.
+
+### When students ignore the AI's question
+
+Some students don't debate: they send the expected points one after another, whatever the AI asked. After every message the judge also checks whether the message responded to the AI's last reply. Each task's **If a student ignores the AI's question** setting decides what happens then:
+
+- **Warn only** (the default for new tasks): the AI points out, in character, that the student didn't answer and asks again, and the student sees a short notice. Points count in full.
+- **Half credit**: as above, and points first made in such a turn count at half weight.
+- **No credit**: as above, and such points don't count until the student makes them again in a message that responds to the AI.
+- **Don't check**: tasks made before this setting existed. No notice and no effect on the score.
+
+With any of the first three, the AI never gives in on a message that ignored it; it gives in on the next one that responds. You see a "Didn't respond to the AI" badge on those messages and an "Ignoring turns" column in the results and the CSV, whatever the setting. The judge is told to be lenient, and a judge error never counts against a student.
+
+### Keeping the AI on the claim
+
+The character only argues from the claim and the task's **Arguments the AI may use**, and its questions must be about the claim. The judge also checks each AI reply: when one goes off topic, or a student has made no new point in three messages, the next reply drops the side topic, restates the claim and challenges the student on it. A student who answered the AI's side question is never counted as ignoring it. Off-topic replies get a "Went off topic" badge (in previews too), and the task page shows what share of replies went off topic. If that number is high, edit the character or its arguments and try the task again.
+
+### When a student thinks the AI got it wrong
+
+Students can flag an AI decision with a short reason (10 to 500 characters): a point marked as missed ("I made this point"), any AI reply, during or after the debate ("This reply was wrong or unfair"), the feedback, a message marked as not responding to the AI, or, when you hide the points, the result as a whole. One flag per item and at most 10 per attempt; previews and switched-off tasks take none.
+
+Open flags show on the course page, in the task summary, in a **Flags** column and in the CSV. On a result, each flag sits next to what it is about, with **Agree** and **Dismiss** and an optional note. Agreeing that a point was made adds it and recalculates the score on the server; the result then says "Score changed by teacher (was 60)", and the outcome and the AI's feedback stay as they were. Agreeing with any other kind of flag records your decision without changing the score. The student sees each flag's status and your note on their result link.
+
+## Updating your copy
+
+When you update to a newer version of Refute, run any new files in `supabase/migrations/` (in date order, in the SQL Editor or with `supabase db push`), and redeploy the `refute-ai` function with the new `supabase/functions/refute-ai/index.ts`. Do both: the new function expects the new database columns. New migrations never change existing results.
 
 ## Protecting your AI key
 
@@ -146,12 +171,38 @@ For a large class on free keys, let students use their own. Each student pastes 
 
 - **Optional (default):** students may add their own key; anyone who doesn't uses yours.
 - **Required:** in **Settings**, tick **Students must use their own key**. Students can't send a message until they add one, and your key is used only for your own previews.
-- **Students choose:** in **Settings → Which AI students use**, pick **Students choose**. Each student picks Gemini or Groq, pastes their own free key, checks it and picks a model. Your key is used only for your previews, and the results show the model each student used. (The judge uses the student's model too, so scores are less comparable than with one model for everyone.)
+- **Students choose:** in **Settings → Which AI students use**, pick **Students choose**. Each student picks Gemini or Groq, pastes their own free key, checks it and picks a model. Your key is used only for your previews, and the results show the model each student used. (The judge uses the student's model too, so scores are less comparable than with one model for everyone.) If you use another provider, you can also tick **Allow students to use [its name] with their own key**.
+
+## Using another AI provider
+
+Most AI providers accept the OpenAI chat-completions format, so in **Settings** you can choose **Another provider** and fill in:
+
+| Field | Example | Notes |
+|---|---|---|
+| Name | `OpenRouter` | Shown to you and your students (up to 40 characters) |
+| Base URL | `https://openrouter.ai/api/v1` | Must be `https://`. Refute adds `/chat/completions` and `/models` |
+| API key | `sk-or-…` | Optional, for servers without a key. Stored on the server only |
+| Model | `meta-llama/llama-3.3-70b-instruct:free` | Pick from the list, or type it if the list can't be loaded |
+| Extra headers | `HTTP-Referer: https://your-site.example` | Optional, up to 5. Some providers ask for these |
+| Where students get a key | `https://openrouter.ai/keys` | Optional, shown to students who need their own key |
+
+Refute sends one short test message before saving, as it does for Gemini and Groq. If the provider doesn't support JSON mode, the judge is asked again without it, and still works.
+
+**Example 1: a free model on OpenRouter.** Create a key at openrouter.ai/keys. Name `OpenRouter`, base URL `https://openrouter.ai/api/v1`, your key, then **Load models** and pick a model whose name ends in `:free`. If OpenRouter asks you to identify your app, add an extra header such as `HTTP-Referer: https://your-site.example`.
+
+**Example 2: OpenAI.** Name `OpenAI`, base URL `https://api.openai.com/v1`, a key from platform.openai.com, then **Load models** and pick a small, fast chat model. Other providers work the same way, for example Mistral (`https://api.mistral.ai/v1`), DeepSeek (`https://api.deepseek.com/v1`) or Together (`https://api.together.xyz/v1`). Check your provider's documentation for its current base URL.
+
+**Example 3: a server you run.** vLLM, LiteLLM and Ollama all offer an OpenAI-compatible address, usually ending in `/v1`. Give it a public **https** address (for example behind a reverse proxy with a certificate), enter that as the base URL, and tick **This server needs no key** if it has none. If the model list doesn't load, type the model's name.
+
+The `refute-ai` function runs on Supabase's servers, not on your computer, so it can't reach `localhost`, an address on your home or university network, or a plain `http://` address. Ollama on your laptop won't work unless you give it a public https address.
+
+For your safety, the function calls only `https://` addresses with no user name or password in them, refuses private, loopback and link-local addresses (it looks the name up and checks the address it points to), never follows a redirect to a different host, stops each call after 45 seconds and refuses very large replies. Only you, signed in as the teacher, can save or change the address, and students can never send one. The key is never sent back to a browser: Settings shows only its last 4 characters. Each student's result shows the provider's name with the model, for example "OpenRouter · llama-3.3-70b", also in the CSV.
 
 ## What students can and can't see
 
 - Students see the task's instructions, the character and the conversation. The points to make appear only after the debate, and only if you allow it. The correct explanation is never shown, except in the feedback.
-- Scores are calculated on the server, so they can't be faked from the browser.
+- Scores are calculated on the server, so they can't be faked from the browser. That includes a score you change by agreeing with a student's flag.
+- A student's flags (their reasons, your decision and your note) are shown on their result link.
 - There are no student accounts. Anyone who types a student's ID can continue that student's unfinished debate, and the result link works for anyone who has it. This is meant for class use, where you can see who is doing what.
 
 ## Limits of the free services
@@ -181,7 +232,9 @@ js/views/                         screens
 js/templates.js                   ready-made scenarios
 supabase/migrations/              database schema, security rules, public functions
 supabase/functions/refute-ai/     the server function that runs debates
-supabase/tests/                   database security tests
+supabase/tests/                   database security and upgrade tests
+tests/fixtures/                   debates with the judge decisions they should get
+                                  (npm run check:judge tries them on a real AI)
 scripts/                          config generator, build and local server
 tests/unit/                       server function and config tests (npm test)
 tests/e2e/                        browser test with a fake Supabase and a fake AI;

@@ -9,6 +9,7 @@ You'll get a reply within a week. Once a fix is ready, it will be released with 
 ## What counts as a vulnerability
 
 - Reading the teacher's AI key, or getting the server function to call the AI for anything other than a real debate turn
+- Getting the server function to send a request to an address the teacher didn't set, or to a private or local address
 - Reading a task's points or correct explanation before finishing the debate
 - Reading or changing data you shouldn't: other students' results, courses, tasks, the teacher's settings
 - Changing a score, or continuing a debate after it has finished or after its link was switched off
@@ -19,6 +20,7 @@ You'll get a reply within a week. Once a fix is ready, it will be released with 
 
 - **Students have no accounts.** Anyone who types a student's ID can continue that student's unfinished debate, and anyone with a result link can open that result. Refute is meant for class use, where the teacher can see who is doing what.
 - **The first account becomes the teacher.** Set up your copy as soon as it's online, before sharing its address.
+- **A custom AI provider's address is checked, not pinned.** The server function looks up the teacher's base URL and refuses private addresses before every request, but the name is looked up again when the request is sent, so a name whose DNS answer changes in between (DNS rebinding) could still reach another address. Only the signed-in teacher can set the address.
 - **All students share the teacher's AI limits.** Class lists, the link switch and per-attempt message limits keep usage bounded, but a class can still reach a free key's daily limit.
 
 Reports that only restate these limitations aren't treated as vulnerabilities, but ideas for reducing them are welcome as feature requests.
