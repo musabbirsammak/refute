@@ -17,7 +17,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 PORT = int(os.environ.get('E2E_PORT', '8766'))
 MOCK_SB = (HERE / 'mock-supabase.js').read_text()
 FUNCTION = (ROOT / 'supabase/functions/refute-ai/index.ts').read_text()
-CONFIG = """export const CONFIG = { appName: 'Refute', sourceUrl: 'https://github.com/musabbirsammak/refute-personal',
+CONFIG = """export const CONFIG = { appName: 'Refute', sourceUrl: 'https://github.com/musabbirsammak/refute',
   supabaseUrl: 'https://demo.supabase.co', supabaseKey: 'sb_publishable_demo' };"""
 CORS = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*'}
 
