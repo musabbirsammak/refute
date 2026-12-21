@@ -39,9 +39,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: psql -v ON_ERROR_STOP=1 -f supabase/tests/supabase_shim.sql
-      - run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261122000000_initial_schema.sql
-      - run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261122000000_initial_schema.sql   # must be safe to re-run
+      - name: Apply every migration in order, twice (each must be safe to re-run)
+        run: |
+          for f in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -f "$f"; done
+          for f in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -f "$f"; done
       - run: psql -v ON_ERROR_STOP=1 -f supabase/tests/rls_test.sql
+      - name: Upgrade from the first release
+        run: createdb refute_upgrade && psql -d refute_upgrade -v ON_ERROR_STOP=1 -f supabase/tests/upgrade_test.sql
   e2e:
     name: Browser test
     runs-on: ubuntu-latest
