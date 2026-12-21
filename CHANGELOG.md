@@ -2,7 +2,7 @@
 
 All notable changes to Refute are listed here. The project follows [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [2.0.0] - 2026-12-21
 
 ### Added
 - Pasted text is recorded: for each student message the browser reports how many times text was pasted in and how many characters were pasted or typed. Teachers see a "Pasted" badge on those messages and a "Pasted" column (also in the CSV); attempts from before this show "–". Students are told on the task page. The counts come from the browser, so treat them as a signal, not proof (#1)

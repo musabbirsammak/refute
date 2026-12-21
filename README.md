@@ -1,8 +1,8 @@
 # Refute
 
-[![CI](https://github.com/musabbirsammak/refute-personal/actions/workflows/ci.yml/badge.svg)](https://github.com/musabbirsammak/refute-personal/actions/workflows/ci.yml)
+[![CI](https://github.com/musabbirsammak/refute/actions/workflows/ci.yml/badge.svg)](https://github.com/musabbirsammak/refute/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/github/package-json/v/musabbirsammak/refute-personal)](CHANGELOG.md)
+[![Version](https://img.shields.io/github/package-json/v/musabbirsammak/refute)](CHANGELOG.md)
 
 **Students learn by arguing an AI out of its mistakes.**
 
