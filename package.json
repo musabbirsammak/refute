@@ -14,7 +14,8 @@
     "build": "node scripts/build.mjs",
     "start": "node scripts/serve.mjs dist",
     "test": "node --test tests/unit/function.test.mjs tests/unit/config.test.mjs",
-    "screenshots": "python3 tests/e2e/screenshots.py"
+    "screenshots": "python3 tests/e2e/screenshots.py",
+    "check:judge": "node scripts/check-judge.mjs"
   },
   "keywords": [
     "education",

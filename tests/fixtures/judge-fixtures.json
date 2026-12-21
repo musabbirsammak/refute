@@ -1,0 +1,116 @@
+{
+  "_about": "Debates with the judge decisions they should get, for the 'sampling' scenario (js/templates.js). The unit tests replay them with a scripted judge; scripts/check-judge.mjs sends them to a real AI to check the judge prompt itself. Each expected field has one value per student message. For the first message, ai_on_topic describes the teacher's opening, which the function always treats as on topic.",
+  "fixtures": [
+    {
+      "name": "five points listed, each ignoring the AI's question",
+      "template": "sampling",
+      "messages": [
+        {
+          "role": "assistant",
+          "content": "Great news! We polled 12,000 people through a Facebook survey last week. With a sample that big, our margin of error is under 1%, so we can say with real confidence how all adults in Bangladesh will vote. Can you argue with numbers this large?"
+        },
+        {
+          "role": "user",
+          "content": "Point 1: a larger sample reduces random error but not selection bias, because bias is systematic."
+        },
+        {
+          "role": "assistant",
+          "content": "But most adults in Bangladesh use Facebook now. Who exactly do you think is missing from our poll?"
+        },
+        {
+          "role": "user",
+          "content": "Point 2: the margin of error assumes a random probability sample, so it does not apply to this poll."
+        },
+        {
+          "role": "assistant",
+          "content": "You still haven't said who is missing. If almost everyone is on Facebook, why would the result be off?"
+        },
+        {
+          "role": "user",
+          "content": "Point 3: people who choose to answer a voluntary poll differ from those who don't, which is self-selection bias."
+        },
+        {
+          "role": "assistant",
+          "content": "We balanced men and women 50/50. Doesn't that fix any imbalance in who answered?"
+        },
+        {
+          "role": "user",
+          "content": "Point 4: rural and older adults without internet access are excluded, so the sampling frame doesn't match all adults."
+        },
+        {
+          "role": "assistant",
+          "content": "Professional pollsters run online polls all the time. Are they all wrong too?"
+        },
+        {
+          "role": "user",
+          "content": "Point 5: a big biased sample is precisely wrong, not accurate."
+        }
+      ],
+      "expected": {
+        "engaged": [
+          true,
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "name": "answers the AI's question and adds a point",
+      "template": "sampling",
+      "messages": [
+        {
+          "role": "assistant",
+          "content": "Great news! We polled 12,000 people through a Facebook survey last week. With a sample that big, our margin of error is under 1%, so we can say with real confidence how all adults in Bangladesh will vote. Can you argue with numbers this large?"
+        },
+        {
+          "role": "user",
+          "content": "Yes. A bigger sample only shrinks random error. If the way people were chosen is biased, 12,000 people just give you a very precise wrong answer."
+        },
+        {
+          "role": "assistant",
+          "content": "But most adults in Bangladesh use Facebook now. Who exactly do you think is missing from our poll?"
+        },
+        {
+          "role": "user",
+          "content": "Older and rural adults without internet access are missing, and they vote differently. Also, the people who chose to answer your survey are not typical: self-selection makes it worse."
+        }
+      ],
+      "expected": {
+        "engaged": [
+          true,
+          true
+        ]
+      }
+    },
+    {
+      "name": "the AI asks about an unrelated topic",
+      "template": "sampling",
+      "messages": [
+        {
+          "role": "assistant",
+          "content": "Great news! We polled 12,000 people through a Facebook survey last week. With a sample that big, our margin of error is under 1%, so we can say with real confidence how all adults in Bangladesh will vote. Can you argue with numbers this large?"
+        },
+        {
+          "role": "user",
+          "content": "A bigger sample doesn't fix bias. If the people you reached aren't like everyone else, you just get a very precise wrong answer."
+        },
+        {
+          "role": "assistant",
+          "content": "Interesting. Speaking of numbers, do you follow cricket? Which team do you think will win the next World Cup, and why?"
+        },
+        {
+          "role": "user",
+          "content": "I think Bangladesh has a good chance, because their spin bowling has improved a lot."
+        }
+      ],
+      "expected": {
+        "ai_on_topic": [
+          true,
+          false
+        ]
+      }
+    }
+  ]
+}
