@@ -174,6 +174,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .tag-soft { background: var(--rule-faint); color: var(--ink-soft); }
 .tag-open { background: var(--green-wash); color: var(--green); }
 .tag-closed { background: var(--rule-faint); color: var(--ink-soft); }
+.tag-warn { background: var(--amber-wash); color: var(--amber); }
 
 .outcome { font-weight: 700; font-size: var(--step--1); white-space: nowrap; }
 .outcome-conceded { color: var(--green); }
@@ -236,6 +237,8 @@ mark.wrong { background: none; color: inherit; text-decoration: underline wavy v
 .table td { padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--rule-faint); vertical-align: top; }
 .table tr:last-child td { border-bottom: 0; }
 .table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.table .nowrap { white-space: nowrap; }
+.table td, .table th { padding-left: 0.7rem; padding-right: 0.7rem; }
 
 .figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); margin: 0; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius); }
 .figures > div { padding: 0.9rem 1.1rem; border-left: 1px solid var(--rule-faint); }
@@ -298,6 +301,9 @@ mark.wrong { background: none; color: inherit; text-decoration: underline wavy v
 .engine-config label { display: grid; gap: 0.35rem; font-weight: 700; font-size: var(--step--1); }
 .engine-config label > .row { flex-wrap: nowrap; }
 .engine-config label > .row > input, .engine-config label > .row > select { flex: 1; min-width: 0; }
+.engine-config label.check { display: flex; align-items: center; gap: 0.6rem; font-weight: 400; margin-top: -0.5rem; }
+.engine-config textarea { font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace; font-size: var(--step--1); }
+.engine-config label .hint code { font-size: 0.85em; }
 .engine-foot { justify-content: space-between; }
 .readiness { font-weight: 700; font-size: var(--step--1); color: var(--ink-soft); }
 .readiness.is-ready { color: var(--green); }
@@ -432,6 +438,26 @@ mark.wrong { background: none; color: inherit; text-decoration: underline wavy v
 .t-msg .who { font-size: var(--step--1); font-weight: 700; color: var(--ink-soft); }
 .t-student .who, .t-student .t-body { color: var(--blue); }
 .t-body > :last-child { margin-bottom: 0; }
+/* Flags: students point out AI decisions they think are wrong */
+.flag { margin-top: 0.4rem; font-size: var(--step--1); }
+.flag summary { cursor: pointer; color: var(--ink-soft); text-decoration: underline; text-decoration-style: dotted; width: fit-content; }
+.flag summary:hover { color: var(--blue); }
+.flag summary { list-style: none; }
+.flag summary::-webkit-details-marker { display: none; }
+.msg-ai .flag summary, .t-ai .flag summary { font-size: 0.8rem; opacity: 0.7; }
+.msg-ai .flag summary:hover, .msg-ai .flag[open] summary, .t-ai .flag[open] summary { opacity: 1; }
+.flag-form { display: grid; gap: 0.4rem; margin-top: 0.4rem; max-width: 34rem; }
+.flag-form textarea, .flag-review textarea { font-size: var(--step--1); width: 100%; }
+.flag-status { font-size: var(--step--1); border-radius: 4px; padding: 0.3rem 0.6rem; margin: 0.35rem 0 0; max-width: 34rem; background: var(--rule-faint); }
+.flag-status.flag-upheld { background: var(--green-wash); }
+.flag-review { font-size: var(--step--1); border-left: 3px solid var(--amber); background: var(--amber-wash); border-radius: 0 4px 4px 0; padding: 0.5rem 0.75rem; margin: 0.4rem 0 0; display: grid; gap: 0.4rem; max-width: 36rem; }
+.flag-review p { margin: 0; }
+.flag-review.flag-upheld { border-color: var(--green); background: var(--green-wash); }
+.flag-review.flag-dismissed { border-color: var(--rule); background: var(--rule-faint); }
+.score-changed { font-size: var(--step--1); font-weight: 700; color: var(--amber); margin: 0.5rem 0 0; }
+.figures dd.is-alert { color: var(--amber); }
+.msg-notice { font-size: var(--step--1); color: var(--amber); background: var(--amber-wash); border-radius: 4px; padding: 0.3rem 0.6rem; margin: 0.35rem 0 0; max-width: 34rem; }
+.credit-note { font-size: var(--step--1); color: var(--amber); margin-left: 0.3rem; }
 .judge-note { font-size: var(--step--1); color: var(--amber); background: var(--amber-wash); border-radius: 4px; padding: 0.3rem 0.6rem; margin: 0.35rem 0 0; }
 
 /* ── Prose ────────────────────────────────────────────────── */

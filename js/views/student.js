@@ -3,13 +3,25 @@ import {
   getTaskPublic, startAttempt, getAttemptPublic, getTask, getAttempt, startPreview, friendlyError,
 } from '../db.js';
 import { state } from '../state.js';
-import { sendTurn, giveUp, studentModels, ownKey, ownChoice, setOwnKey, PROVIDERS } from '../ai.js';
-import { characterName, cleanCriteria } from '../tutor.js';
-import { resultMarkup, studentResultActions } from './result.js';
+import {
+  sendTurn, giveUp, studentModels, ownKey, ownChoice, setOwnKey, PROVIDERS, providerInfo,
+} from '../ai.js';
+import { characterName, cleanCriteria, ignoredNotice } from '../tutor.js';
+import {
+  resultMarkup, studentResultActions, studentFlags, wireFlagForms,
+} from './result.js';
 
 const REMEMBER = 'refute.student.v1';
 const remembered = () => { try { return JSON.parse(localStorage.getItem(REMEMBER) || '{}'); } catch { return {}; } };
 const remember = (v) => { try { localStorage.setItem(REMEMBER, JSON.stringify(v)); } catch { /* private window */ } };
+
+/** A provider's name, linked to where to get a key when there is such a link. */
+const keyLink = (info, suffix = '') => (info.keyUrl
+  ? html`<a href="${info.keyUrl}" target="_blank" rel="noopener">${info.label}${suffix}</a>`
+  : html`${info.label}${suffix}`);
+const keyWhere = (info) => (info.keyUrl
+  ? html`Get a key at <a href="${info.keyUrl}" target="_blank" rel="noopener">${info.keyUrl.replace('https://', '')}</a>${info.keyHint ? ` (it ${info.keyHint})` : ''}.`
+  : html`Ask your teacher where to get a ${info.label} key.`);
 
 const START_ERRORS = {
   bad_code: 'Enter your student ID.',
@@ -44,9 +56,10 @@ export async function studentEntryView(root, { params: [taskId] }) {
             <li>You win when ${aiName} admits the claim is wrong. That happens only when you explain the key points with reasons.</li>
             <li>You can send up to <strong>${task.max_turns} messages</strong>. Your progress is saved after each one.</li>
             <li>Closed the page by accident? Open the link again and enter the same student ID to continue.</li>
+            <li>Your teacher can see when text is pasted into a message.</li>
             ${state.site.student_choice
-              ? html`<li>You'll need your own free AI key: <a href="${PROVIDERS.groq.keyUrl}" target="_blank" rel="noopener">Groq</a> or <a href="${PROVIDERS.gemini.keyUrl}" target="_blank" rel="noopener">Gemini</a>. You'll paste it on the next page.</li>`
-              : state.site.student_keys_required && PROVIDERS[state.site.ai_provider] ? html`<li>Your teacher asks you to use your own free <a href="${PROVIDERS[state.site.ai_provider].keyUrl}" target="_blank" rel="noopener">${PROVIDERS[state.site.ai_provider].label} key</a>. You'll paste it on the next page.</li>` : ''}
+              ? html`<li>You'll need your own AI key: <a href="${PROVIDERS.groq.keyUrl}" target="_blank" rel="noopener">Groq</a> or <a href="${PROVIDERS.gemini.keyUrl}" target="_blank" rel="noopener">Gemini</a> (both free)${state.site.student_custom ? html`, or ${keyLink(providerInfo('custom'))}` : ''}. You'll paste it on the next page.</li>`
+              : state.site.student_keys_required && providerInfo(state.site.ai_provider) ? html`<li>Your teacher asks you to use your own ${state.site.ai_provider === 'custom' ? '' : 'free '}${keyLink(providerInfo(state.site.ai_provider), ' key')}. You'll paste it on the next page.</li>` : ''}
           </ul>
         </div>
         <div class="intro-start">
@@ -118,12 +131,27 @@ export async function debateView(root, { params: [attemptId], query }) {
   });
 }
 
-function showStudentResult(root, a, token) {
+function showStudentResult(root, a, token, { openTranscript = false } = {}) {
   mount(root, resultMarkup(publicToResult(a), {
     viewer: a.is_preview ? 'preview' : 'student',
     studentCode: a.student_code,
     actions: studentResultActions(a, token),
+    flag: studentFlags(a),
   }));
+  if (openTranscript) {
+    const d = root.querySelector('.transcript-wrap');
+    if (d) d.open = true;
+  }
+  // After a flag is sent, show the result again with its status.
+  wireFlagForms(root, {
+    attemptId: a.id,
+    token,
+    onDone: async () => {
+      const wasOpen = Boolean(root.querySelector('.transcript-wrap')?.open);
+      const fresh = await getAttemptPublic(a.id, token);
+      if (fresh) showStudentResult(root, fresh, token, { openTranscript: wasOpen });
+    },
+  });
   root.querySelector('[data-action="copy"]')?.addEventListener('click', async () => {
     const { copyText } = await import('../util.js');
     await copyText(location.href);
@@ -149,8 +177,11 @@ function publicToResult(a) {
     model: a.model,
     criteria: a.criteria ? cleanCriteria(a.criteria) : null,
     criteria_met: a.criteria_met || [],
+    point_credit: a.point_credit || [],
+    flow_rule: a.flow_rule,
     met_count: a.met_count,
     criteria_count: a.criteria_count,
+    original_score: a.original_score,
     title: a.task.title,
     course_title: a.task.course_title,
     persona: a.task.persona,
@@ -199,32 +230,53 @@ export function renderDebate(root, { attempt, token, onFinished, preview = null 
   const input = $('#msg', root);
   autoGrow(input);
 
+  // How the message in the box was entered, so the teacher can see pasted
+  // text when reviewing. Only the message box counts, never the key field.
+  let pasted = { pastes: 0, pasted_chars: 0 };
+  input.addEventListener('paste', (e) => {
+    const text = (e.clipboardData?.getData('text') || '').replace(/\r\n?/g, '\n');
+    const selected = (input.selectionEnd ?? 0) - (input.selectionStart ?? 0);
+    const room = (input.maxLength > 0 ? input.maxLength : 2000) - (input.value.length - selected);
+    const added = Math.max(0, Math.min(text.length, room));
+    if (!added) return;
+    pasted = { pastes: pasted.pastes + 1, pasted_chars: pasted.pasted_chars + added };
+  });
+  input.addEventListener('input', () => { if (!input.value) pasted = { pastes: 0, pasted_chars: 0 }; });
+  const inputCounts = (text) => {
+    const p = Math.min(pasted.pasted_chars, text.length);
+    return { pastes: pasted.pastes, pasted_chars: p, typed_chars: text.length - p };
+  };
+
   // The student's own AI key (not used in the teacher's preview).
   // Teacher's model mode: the key runs the teacher's provider and model.
   // Students-choose mode: the student picks Gemini or Groq and a model too.
   const choose = !preview && Boolean(state.site.student_choice);
   const provider = state.site.ai_provider;
-  const providerInfo = PROVIDERS[provider];
+  const info = providerInfo(provider);
+  // The providers a student may choose: Gemini and Groq, and the teacher's own if allowed.
+  const choices = { ...PROVIDERS, ...(state.site.student_custom ? { custom: providerInfo('custom') } : {}) };
   const keyRequired = choose || (!preview && Boolean(state.site.student_keys_required));
-  let pick = { provider: ownChoice()?.provider || 'groq', key: '', models: [], model: '', checking: false };
+  let pick = { provider: choices[ownChoice()?.provider] ? ownChoice().provider : 'groq', key: '', models: [], model: '', checking: false };
   const myAi = () => {
     if (preview) return {};
     if (choose) {
       const c = ownChoice();
       return c && c.model ? { api_key: c.key, provider: c.provider, model: c.model } : {};
     }
-    const key = providerInfo ? ownKey(provider) : '';
+    const key = info ? ownKey(provider) : '';
     return key ? { api_key: key } : {};
   };
   const hasKey = () => Boolean(myAi().api_key);
   const cleanKey = (v) => v.replace(/[\s​-‍﻿]+/g, '');
+  // Gemini and Groq keys are long; a custom provider's may be any length.
+  const keyTooShort = (p, v) => v.length < (p === 'custom' ? 1 : 10);
 
   function drawKey() {
     const box = $('#ownkey', root);
-    if (!box || (!choose && !providerInfo)) return;
+    if (!box || (!choose && !info)) return;
     const mine = myAi();
     if (mine.api_key) {
-      const label = PROVIDERS[mine.provider || provider].label;
+      const label = (providerInfo(mine.provider || provider) || info).label;
       mount(box, html`
         <p class="small">Using your own ${label} key ending in ${mine.api_key.slice(-4)}${mine.model ? html` with <code>${mine.model}</code>` : ''}.
           <button type="button" class="btn-link" data-key="remove">${choose ? 'Change' : 'Remove it'}</button></p>`);
@@ -233,28 +285,28 @@ export function renderDebate(root, { attempt, token, onFinished, preview = null 
     if (!choose) {
       mount(box, html`
         <details ${keyRequired ? 'open' : ''}>
-          <summary>${keyRequired ? `Add your own ${providerInfo.label} key to start` : `Use your own ${providerInfo.label} key (optional)`}</summary>
-          <p class="small">Get a free key at <a href="${providerInfo.keyUrl}" target="_blank" rel="noopener">${providerInfo.keyUrl.replace('https://', '')}</a> (it ${providerInfo.keyHint}). It stays in this browser and is sent only with your messages. On a shared computer, remove it when you finish.</p>
+          <summary>${keyRequired ? `Add your own ${info.label} key to start` : `Use your own ${info.label} key (optional)`}</summary>
+          <p class="small">${keyWhere(info)} It stays in this browser and is sent only with your messages. On a shared computer, remove it when you finish.</p>
           <div class="row">
-            <label class="sr-only" for="ownkey-input">Your ${providerInfo.label} API key</label>
+            <label class="sr-only" for="ownkey-input">Your ${info.label} API key</label>
             <input id="ownkey-input" type="password" autocomplete="off" placeholder="Paste your key">
             <button type="button" class="btn" data-key="save">Save key</button>
           </div>
         </details>`);
       return;
     }
-    const info = PROVIDERS[pick.provider];
+    const picked = choices[pick.provider] || PROVIDERS.groq;
     mount(box, html`
       <details open>
         <summary>Add your own AI key to start</summary>
-        <p class="small">Choose Gemini or Groq and paste a free key. It stays in this browser and is sent only with your messages. On a shared computer, press Change when you finish.</p>
+        <p class="small">Choose ${Object.values(choices).map((v) => v.label).join(' or ').replace(/ or (?=.* or )/g, ', ')} and paste your key. It stays in this browser and is sent only with your messages. On a shared computer, press Change when you finish.</p>
         <div class="row" role="radiogroup" aria-label="AI provider">
-          ${Object.entries(PROVIDERS).map(([k, v]) => html`
+          ${Object.entries(choices).map(([k, v]) => html`
             <label class="check"><input type="radio" name="own-provider" value="${k}" ${k === pick.provider ? 'checked' : ''}> ${v.label}</label>`)}
         </div>
-        <p class="small">Get a free ${info.label} key at <a href="${info.keyUrl}" target="_blank" rel="noopener">${info.keyUrl.replace('https://', '')}</a> (it ${info.keyHint}).</p>
+        <p class="small">${keyWhere(picked)}</p>
         <div class="row">
-          <label class="sr-only" for="ownkey-input">Your ${info.label} API key</label>
+          <label class="sr-only" for="ownkey-input">Your ${picked.label} API key</label>
           <input id="ownkey-input" type="password" autocomplete="off" placeholder="Paste your key" value="${pick.key}">
           <button type="button" class="btn" data-key="check" ${pick.checking ? 'disabled' : ''}>${pick.checking ? 'Checking…' : 'Check key'}</button>
         </div>
@@ -279,11 +331,11 @@ export function renderDebate(root, { attempt, token, onFinished, preview = null 
     if (!action) return;
     if (action === 'save') {
       const value = cleanKey($('#ownkey-input', root).value);
-      if (value.length < 10) { toast("That doesn't look like a complete key.", 'error'); return; }
+      if (keyTooShort(provider, value)) { toast("That doesn't look like a complete key.", 'error'); return; }
       setOwnKey(provider, value);
     } else if (action === 'check') {
       pick.key = cleanKey($('#ownkey-input', root).value);
-      if (pick.key.length < 10) { toast("That doesn't look like a complete key.", 'error'); return; }
+      if (keyTooShort(pick.provider, pick.key)) { toast("That doesn't look like a complete key.", 'error'); return; }
       pick.checking = true;
       drawKey();
       try {
@@ -310,14 +362,29 @@ export function renderDebate(root, { attempt, token, onFinished, preview = null 
     draw();
   });
 
-  const bubble = (m) => (m.role === 'user'
-    ? html`<div class="msg msg-student"><span class="who">You</span><div class="bubble">${String(m.content).split('\n').map((l, i) => html`${i ? html`<br>` : ''}${l}`)}</div></div>`
-    : html`<div class="msg msg-ai"><span class="who">${aiName}</span><div class="bubble">${md(m.content)}</div></div>`);
+  // Preview only: the judge's log, for the same badges the teacher sees in results.
+  let judgeLog = [];
+  const offTopic = (index) => {
+    if (!preview) return false;
+    const reply = (a.messages || []).slice(0, index + 1).filter((x) => x.role === 'assistant').length - 1;
+    return reply > 0 && judgeLog.find((e) => e.turn === reply + 1)?.ai_on_topic === false;
+  };
+  // Which student turn each message belongs to, for flags on a turn.
+  const turnOf = (index) => (a.messages || []).slice(0, index + 1).filter((x) => x.role === 'user').length;
+  const bubble = (m, index) => {
+    const flag = preview || index === undefined ? () => '' : studentFlags(a);
+    return m.role === 'user'
+      ? html`<div class="msg msg-student"><span class="who">You</span><div class="bubble">${String(m.content).split('\n').map((l, i) => html`${i ? html`<br>` : ''}${l}`)}</div>
+        ${m.ignored ? html`<p class="msg-notice" role="note">${ignoredNotice(a.flow_rule, aiName)}</p>` : ''}
+        ${m.ignored ? flag('engagement', turnOf(index), { offer: true }) : ''}</div>`
+      : html`<div class="msg msg-ai"><span class="who">${aiName}${offTopic(index) ? html` <span class="tag tag-warn">Went off topic</span>` : ''}</span><div class="bubble">${md(m.content)}</div>
+        ${index > 0 ? flag('reply', index, { offer: true }) : ''}</div>`;
+  };
 
   function draw() {
     mount(log, html`
-      ${(a.messages || []).map(bubble)}
-      ${pending ? bubble({ role: 'user', content: pending }) : ''}`);
+      ${(a.messages || []).map((m, i) => bubble(m, i))}
+      ${pending ? bubble({ role: 'user', content: pending }, undefined) : ''}`);
     log.scrollTop = log.scrollHeight;
 
     const left = Math.max(0, (a.max_turns || 0) - (a.turns || 0));
@@ -359,16 +426,19 @@ export function renderDebate(root, { attempt, token, onFinished, preview = null 
       const criteria = cleanCriteria(row?.task_snapshot?.criteria);
       const met = row?.criteria_met || [];
       const last = (row?.judge_log || []).at(-1);
+      judgeLog = row?.judge_log || [];
+      if (judgeLog.some((e) => e.ai_on_topic === false)) draw(); // show the badges on the replies
       mount($('#judge', root), html`
         <h2>What the judge sees</h2>
         <ul class="checklist small">
           ${criteria.map((c, i) => html`<li class="${met.includes(i) ? 'is-met' : 'is-missed'}"><span class="check-icon" aria-hidden="true">${met.includes(i) ? '✓' : '○'}</span><span>${c.text}</span></li>`)}
         </ul>
-        ${last ? html`<p class="judge-note">Last turn: ${last.notes || 'no note'}${last.parsed === false ? ' (the judge reply could not be read)' : ''}</p>` : ''}`);
+        ${last ? html`<p class="judge-note">Last turn: ${last.engaged === false ? html`<span class="tag tag-warn">Didn't respond to the AI</span> ` : ''}${last.ai_on_topic === false ? html`<span class="tag tag-warn">Your character went off topic</span> ` : ''}${last.drift ? html`<span class="tag tag-warn">Bringing the debate back to the claim</span> ` : ''}${last.notes || 'no note'}${last.parsed === false ? ' (the judge reply could not be read)' : ''}</p>` : ''}`);
     } catch { /* the panel is a convenience */ }
   }
 
   async function send(text) {
+    const counts = inputCounts(text);
     busy = 'sending';
     pending = text;
     error = null;
@@ -376,7 +446,7 @@ export function renderDebate(root, { attempt, token, onFinished, preview = null 
     input.dispatchEvent(new Event('input'));
     draw();
     try {
-      a = await sendTurn(a.id, token, text, myAi());
+      a = await sendTurn(a.id, token, text, myAi(), counts);
       pending = '';
       busy = '';
       if (a.status !== 'in_progress') { onFinished(a); return; }
@@ -390,9 +460,22 @@ export function renderDebate(root, { attempt, token, onFinished, preview = null 
       if (!['closed', 'finished'].includes(ex.kind)) {
         input.value = text;
         input.dispatchEvent(new Event('input'));
+        // The same text is back in the box: keep its counts for the retry.
+        pasted = { pastes: counts.pastes, pasted_chars: counts.pasted_chars };
       }
       draw();
     }
+  }
+
+  if (!preview) {
+    wireFlagForms(log, {
+      attemptId: a.id,
+      token,
+      onDone: async () => {
+        const fresh = await getAttemptPublic(a.id, token);
+        if (fresh) { a = fresh; draw(); }
+      },
+    });
   }
 
   $('#composer', root).addEventListener('submit', (e) => {
@@ -485,8 +568,11 @@ export function rowToResult(row, task) {
     model: row.model,
     criteria,
     criteria_met: row.criteria_met || [],
+    point_credit: row.point_credit || [],
+    flow_rule: snap.flow_rule || 'off',
     met_count: (row.criteria_met || []).length,
     criteria_count: criteria.length,
+    original_score: row.original_score,
     judge_log: row.judge_log || [],
     title: snap.title ?? task?.title,
     course_title: snap.course_title ?? task?.courses?.title,

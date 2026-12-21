@@ -131,7 +131,7 @@ export async function deleteTask(id) {
 
 export async function listTaskAttempts(taskId) {
   return check(await sb.from('attempts')
-    .select('id, student_code, student_email, status, score, turns, criteria_met, model, started_at, finished_at, updated_at')
+    .select('id, student_code, student_email, status, score, turns, criteria_met, messages, judge_log, model, started_at, finished_at, updated_at, flags(id, status)')
     .eq('task_id', taskId)
     .eq('is_preview', false)
     .order('updated_at', { ascending: false }));
@@ -143,6 +143,15 @@ export async function getAttempt(id) {
 
 export async function deleteAttempt(id) {
   check(await sb.from('attempts').delete().eq('id', id));
+}
+
+export async function listFlags(attemptId) {
+  return check(await sb.from('flags').select('*').eq('attempt_id', attemptId).order('created_at', { ascending: true }));
+}
+
+/** { task_id: number of open flags } for every task. */
+export async function openFlagCounts() {
+  return check(await sb.rpc('open_flag_counts')) || {};
 }
 
 export async function startPreview(taskId) {
@@ -161,4 +170,23 @@ export async function startAttempt(taskId, code, email) {
 
 export async function getAttemptPublic(id, token) {
   return check(await sb.rpc('get_attempt_public', { p_id: id, p_token: token }));
+}
+
+const FLAG_ERRORS = {
+  not_found: "This result link isn't valid any more.",
+  preview: "A preview can't be flagged.",
+  closed: 'Your teacher has switched this task off, so nothing more can be flagged.',
+  bad_kind: "This can't be flagged.",
+  bad_target: "This can't be flagged.",
+  bad_reason: 'Write a reason of 10 to 500 characters.',
+  not_finished: 'You can flag this after the debate ends.',
+  duplicate: "You've already flagged this.",
+  too_many: 'You can flag at most 10 things in one attempt.',
+};
+
+/** A student flags an AI decision. Throws with a plain message if it's refused. */
+export async function flagAttempt(id, token, kind, target, reason) {
+  const r = check(await sb.rpc('flag_attempt', { p_id: id, p_token: token, p_kind: kind, p_target: target, p_reason: reason }));
+  if (r?.error) throw new Error(FLAG_ERRORS[r.error] || 'Something went wrong. Try again.');
+  return r;
 }

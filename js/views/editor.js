@@ -1,9 +1,9 @@
 import { html, mount, $, $$, navigate, toast, autoGrow } from '../util.js';
 import { getCourse, getTask, createTask, updateTask, friendlyError } from '../db.js';
 import { TEMPLATES, blankTask } from '../templates.js';
-import { STUBBORNNESS, LANGUAGES } from '../tutor.js';
+import { STUBBORNNESS, LANGUAGES, FLOW_RULES } from '../tutor.js';
 
-const FIELDS = ['title', 'brief', 'persona', 'opening', 'claim', 'defenses', 'explanation', 'stubbornness', 'language', 'max_turns', 'is_open', 'reveal_criteria', 'allow_retry'];
+const FIELDS = ['title', 'brief', 'persona', 'opening', 'claim', 'defenses', 'explanation', 'stubbornness', 'language', 'max_turns', 'flow_rule', 'is_open', 'reveal_criteria', 'allow_retry'];
 
 export async function taskNewView(root, { params: [courseId] }) {
   const course = await getCourse(courseId);
@@ -94,6 +94,9 @@ function renderEditor(root, { course, task, isNew, templateKey }) {
             <select name="language">${Object.entries(LANGUAGES).map(([k, v]) => html`<option value="${k}">${v.label}</option>`)}</select></label>
           <label>Messages each student may send <input type="number" name="max_turns" min="3" max="60"></label>
         </div>
+        <label>If a student ignores the AI's question
+          <select name="flow_rule">${Object.entries(FLOW_RULES).map(([k, v]) => html`<option value="${k}">${v.label}</option>`)}</select>
+          <span class="hint">Some students just list points without answering what the AI asked. ${Object.values(FLOW_RULES).map((v) => `${v.label}: ${v.hint}`).join(' ')} The setting applies to attempts started after you change it.</span></label>
         <label class="check"><input type="checkbox" name="is_open"> Open for new attempts</label>
         <label class="check"><input type="checkbox" name="reveal_criteria"> Show the points to students after they finish</label>
         <label class="check"><input type="checkbox" name="allow_retry"> Let students try again after finishing</label>
@@ -116,7 +119,7 @@ function renderEditor(root, { course, task, isNew, templateKey }) {
       const el = form.elements[f];
       if (!el) continue;
       if (el.type === 'checkbox') el.checked = t[f] !== false;
-      else el.value = t[f] ?? '';
+      else el.value = t[f] ?? (f === 'flow_rule' ? 'warn' : '');
     }
     criteria = (t.criteria || []).map((c) => ({ text: c.text || '', required: c.required !== false, weight: c.weight || 10 }));
     drawCriteria();

@@ -143,6 +143,7 @@ export function blankTask() {
     stubbornness: 'firm',
     language: 'en',
     max_turns: 15,
+    flow_rule: 'warn',
     is_open: true,
     reveal_criteria: true,
     allow_retry: true,

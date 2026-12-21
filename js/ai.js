@@ -3,6 +3,7 @@
 
 import { CONFIG, functionUrl } from './site.js';
 import { auth } from './db.js';
+import { state } from './state.js';
 
 export class AiError extends Error {
   constructor(message, kind = 'other', status = 0) {
@@ -12,10 +13,29 @@ export class AiError extends Error {
   }
 }
 
+// The built-in providers. A teacher can also add any OpenAI-compatible one ('custom').
 export const PROVIDERS = {
   gemini: { label: 'Google Gemini', keyUrl: 'https://aistudio.google.com/apikey', keyHint: 'starts with AIza' },
   groq: { label: 'Groq', keyUrl: 'https://console.groq.com/keys', keyHint: 'starts with gsk_' },
 };
+
+/** Label, key link and hint for any provider, including the teacher's custom one. */
+export function providerInfo(provider, site = state.site) {
+  if (provider === 'custom') {
+    return { label: site.ai_provider_label || 'your AI provider', keyUrl: site.ai_key_url || '', keyHint: '' };
+  }
+  return PROVIDERS[provider] || null;
+}
+
+/** Example base URLs for the custom provider: to copy, not a fixed list. */
+export const CUSTOM_EXAMPLES = [
+  ['OpenAI', 'https://api.openai.com/v1'],
+  ['OpenRouter', 'https://openrouter.ai/api/v1'],
+  ['Mistral', 'https://api.mistral.ai/v1'],
+  ['DeepSeek', 'https://api.deepseek.com/v1'],
+  ['Together', 'https://api.together.xyz/v1'],
+  ['Azure OpenAI', 'https://YOUR-RESOURCE.openai.azure.com/openai/v1'],
+];
 
 async function call(action, payload = {}, { asTeacher = false } = {}) {
   const token = asTeacher ? await auth.accessToken() : null;
@@ -61,7 +81,7 @@ export function ownKey(provider) {
 export function ownChoice() {
   try {
     const v = JSON.parse(localStorage.getItem(OWN_KEY) || 'null');
-    return v && v.key && PROVIDERS[v.provider] ? { provider: v.provider, key: String(v.key), model: String(v.model || '') } : null;
+    return v && v.key && (PROVIDERS[v.provider] || v.provider === 'custom') ? { provider: v.provider, key: String(v.key), model: String(v.model || '') } : null;
   } catch { return null; }
 }
 export function setOwnKey(provider, key, model = '') {
@@ -72,13 +92,17 @@ export function setOwnKey(provider, key, model = '') {
 }
 
 // Students. `own` is {} or { api_key } or { api_key, provider, model }.
-export const sendTurn = (attemptId, token, message, own = {}) => call('turn', { attempt_id: attemptId, token, message, ...own }).then((d) => d.attempt);
+// `input` is how the message was entered: { pastes, pasted_chars, typed_chars }.
+export const sendTurn = (attemptId, token, message, own = {}, input = null) => call('turn', { attempt_id: attemptId, token, message, ...own, ...(input ? { input } : {}) }).then((d) => d.attempt);
 export const giveUp = (attemptId, token, own = {}) => call('give_up', { attempt_id: attemptId, token, ...own }).then((d) => d.attempt);
 export const studentModels = (attemptId, token, provider, apiKey) => call('student_models', { attempt_id: attemptId, token, provider, api_key: apiKey });
 
 // Teacher
 export const aiStatus = () => call('ai_status', {}, { asTeacher: true });
-export const listModels = (provider, apiKey) => call('list_models', { provider, api_key: apiKey }, { asTeacher: true });
-export const saveAi = ({ provider, model, apiKey }) => call('save_ai', { provider, model, api_key: apiKey }, { asTeacher: true });
+// `custom` (only for provider 'custom'): { provider_label, base_url, extra_headers, key_url, no_key }
+export const listModels = (provider, apiKey, custom = {}) => call('list_models', { provider, api_key: apiKey, ...custom }, { asTeacher: true });
+export const saveAi = ({ provider, model, apiKey, custom = {} }) => call('save_ai', { provider, model, api_key: apiKey, ...custom }, { asTeacher: true });
 export const testAi = () => call('test_ai', {}, { asTeacher: true });
 export const setStudentKeys = (options) => call('student_keys', options, { asTeacher: true });
+/** decision: 'upheld' (agree) or 'dismissed'. */
+export const resolveFlag = (flagId, decision, note = '') => call('resolve_flag', { flag_id: flagId, decision, note }, { asTeacher: true });
